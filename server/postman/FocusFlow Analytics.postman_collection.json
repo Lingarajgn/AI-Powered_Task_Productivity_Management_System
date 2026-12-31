@@ -1,0 +1,255 @@
+{
+  "info": {
+    "name": "FocusFlow Productivity Analytics API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Reject anonymous analytics",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/analytics"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Analytics requires authentication',()=>pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Register analytics owner",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Analytics Test Owner\",\"email\":\"{{ownerEmail}}\",\"password\":\"{{password}}\"}"
+        },
+        "url": "{{baseUrl}}/auth/register"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Analytics owner registered',()=>pm.response.to.have.status(201));",
+              "pm.environment.set('ownerToken',pm.response.json().data.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Empty account analytics",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/analytics"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Empty account returns zero statistics',()=>{const d=pm.response.json().data;pm.response.to.have.status(200);pm.expect(d.summary.totalTasks).to.eql(0);pm.expect(d.summary.completionPercentage).to.eql(0);pm.expect(d.categoryDistribution).to.have.length(0);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create overdue pending task",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":\"Analytics overdue pending\",\"priority\":\"High\",\"status\":\"Pending\",\"category\":\"Work\",\"dueDate\":\"2026-12-20\"}"
+        },
+        "url": "{{baseUrl}}/tasks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Overdue task created',()=>pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create future in-progress task",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":\"Analytics active task\",\"priority\":\"Medium\",\"status\":\"In Progress\",\"category\":\"Personal\",\"dueDate\":\"2027-01-04\"}"
+        },
+        "url": "{{baseUrl}}/tasks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('In-progress task created',()=>pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create completed task",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":\"Analytics completed today\",\"priority\":\"Low\",\"status\":\"Completed\",\"category\":\"Work\",\"dueDate\":null}"
+        },
+        "url": "{{baseUrl}}/tasks"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Completed task created',()=>{pm.response.to.have.status(201);pm.expect(pm.response.json().data.task.completedAt).to.be.a('string');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Verify summary and chart series",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{ownerToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/analytics"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Summary values are calculated from tasks',()=>{const d=pm.response.json().data;pm.response.to.have.status(200);pm.expect(d.summary.totalTasks).to.eql(3);pm.expect(d.summary.completedTasks).to.eql(1);pm.expect(d.summary.pendingTasks).to.eql(1);pm.expect(d.summary.inProgressTasks).to.eql(1);pm.expect(d.summary.overdueTasks).to.eql(1);pm.expect(d.summary.completionPercentage).to.eql(33.3);});",
+              "pm.test('Daily and weekly completions include today',()=>{const d=pm.response.json().data;pm.expect(d.dailyCompletedTasks).to.have.length(7);pm.expect(d.dailyCompletedTasks[6].completedTasks).to.eql(1);pm.expect(d.weeklyProductivity[7].createdTasks).to.eql(3);pm.expect(d.weeklyProductivity[7].completedTasks).to.eql(1);});",
+              "pm.test('Categories, recent tasks, and deadlines are user scoped',()=>{const d=pm.response.json().data;pm.expect(d.categoryDistribution).to.have.length(2);pm.expect(d.recentTasks).to.have.length(3);pm.expect(d.upcomingDeadlines).to.have.length(1);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Register second analytics user",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Analytics Test Other\",\"email\":\"{{otherEmail}}\",\"password\":\"{{password}}\"}"
+        },
+        "url": "{{baseUrl}}/auth/register"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Second analytics user registered',()=>pm.response.to.have.status(201));",
+              "pm.environment.set('otherToken',pm.response.json().data.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Second user has isolated analytics",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{otherToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/analytics"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Other user has their own empty analytics',()=>{const d=pm.response.json().data;pm.response.to.have.status(200);pm.expect(d.summary.totalTasks).to.eql(0);pm.expect(d.recentTasks).to.have.length(0);pm.expect(d.upcomingDeadlines).to.have.length(0);});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

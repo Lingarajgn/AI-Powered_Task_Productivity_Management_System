@@ -1,0 +1,6 @@
+import * as taskService from '../services/taskService.js'
+export async function createTask(req, res, next) { try { const task = await taskService.createTask(req.auth.userId, req.body); return res.status(201).json({ success: true, data: { task } }) } catch (error) { return next(error) } }
+export async function listTasks(req, res, next) { try { const result = await taskService.listTasks(req.auth.userId, req.query); return res.status(200).json({ success: true, data: result }) } catch (error) { return next(error) } }
+export async function getTask(req, res, next) { try { const task = await taskService.getTask(req.auth.userId, req.params.id); return res.status(200).json({ success: true, data: { task } }) } catch (error) { return next(error) } }
+export async function replaceTask(req, res, next) { try { const task = await taskService.replaceTask(req.auth.userId, req.params.id, req.body); return res.status(200).json({ success: true, data: { task } }) } catch (error) { return next(error) } }
+export async function deleteTask(req, res, next) { try { await taskService.removeTask(req.auth.userId, req.params.id); return res.status(200).json({ success: true, data: { message: 'Task deleted.' } }) } catch (error) { return next(error) } }
